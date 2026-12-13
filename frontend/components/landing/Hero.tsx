@@ -28,7 +28,6 @@ export default function Hero() {
       // Loop the mock conversation
       while (active) {
         setMessages([]);
-        setCurrentIdx(0);
         await sleep(1000);
 
         for (let i = 0; i < MOCK_CONVERSATION.length; i++) {

@@ -24,7 +24,6 @@
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",
-    "@next/swc-linux-x64-gnu": "^16.2.7",
     "@playwright/test": "^1.60.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
