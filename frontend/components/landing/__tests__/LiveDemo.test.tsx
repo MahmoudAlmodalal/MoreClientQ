@@ -77,6 +77,33 @@ describe('LiveDemo Component', () => {
     expect(screen.getByTestId('demo-counter')).toHaveTextContent('1 / 5 messages');
   });
 
+  it('renders streamed tokens once under Strict Mode', async () => {
+    mockSendDemoMessage.mockImplementation(async (_message, onToken, onDone) => {
+      onToken('One ');
+      onToken('answer');
+      onDone(1);
+    });
+    render(<React.StrictMode><LiveDemo /></React.StrictMode>);
+    const input = screen.getByTestId('demo-chat-input');
+    fireEvent.change(input, { target: { value: 'Fixture question' } });
+    await act(async () => { fireEvent.submit(input.closest('form')!); });
+    expect(screen.getByText('One answer')).toBeInTheDocument();
+  });
+
+  it('retains a partial response and unlocks input when the stream disconnects', async () => {
+    mockSendDemoMessage.mockImplementation(async (_message, onToken, _onDone, onError) => {
+      onToken('Part of the answer');
+      onError(new Error('Connection interrupted.'));
+    });
+    render(<LiveDemo />);
+    const input = screen.getByTestId('demo-chat-input');
+    fireEvent.change(input, { target: { value: 'Fixture question' } });
+    await act(async () => { fireEvent.submit(input.closest('form')!); });
+    expect(screen.getByText('Part of the answer')).toBeInTheDocument();
+    expect(screen.getByText('Connection interrupted.')).toBeInTheDocument();
+    expect(input).toBeEnabled();
+  });
+
   it('disables input and shows trial CTA when quota is exceeded', () => {
     mockGetDemoSession.mockReturnValue({ sessionId: 'mock-session-id', messageCount: 5 });
     

@@ -52,6 +52,7 @@ export async function sendDemoMessage(
   onDone: (messageCount: number) => void,
   onError: (error: unknown) => void
 ): Promise<void> {
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
     const session = getDemoSession();
     const baseUrl = getApiBaseUrl();
@@ -82,41 +83,42 @@ export async function sendDemoMessage(
       throw new Error('Response body is null');
     }
 
-    const reader = response.body.getReader();
+    reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
 
     while (true) {
       const { value, done } = await reader.read();
-      if (done) {
-        break;
-      }
-
-      buffer += decoder.decode(value, { stream: true });
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
-      buffer = lines.pop() || ''; // Keep the last incomplete line in buffer
+      buffer = done ? '' : lines.pop() ?? '';
 
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        if (trimmed.startsWith('data: ')) {
-          const dataStr = trimmed.slice(6);
-          try {
-            const parsed = JSON.parse(dataStr);
-            if (parsed.type === 'token') {
-              onToken(parsed.content);
-            } else if (parsed.type === 'done') {
-              const count = parsed.message_count;
-              updateDemoSessionCount(count);
-              onDone(count);
-            }
-          } catch (e) {
-            console.error('Failed to parse SSE line data:', dataStr, e);
-          }
+        if (!line.startsWith('data:')) continue;
+        let event: unknown;
+        try {
+          event = JSON.parse(line.slice(5).trim());
+        } catch {
+          continue;
+        }
+        if (!event || typeof event !== 'object' || !('type' in event)) continue;
+
+        if (event.type === 'token' && 'content' in event && typeof event.content === 'string') {
+          onToken(event.content);
+        } else if (event.type === 'done' && 'message_count' in event) {
+          const count = event.message_count;
+          if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) continue;
+          updateDemoSessionCount(count);
+          onDone(count);
+          return;
         }
       }
+
+      if (done) throw new Error('The response was interrupted. Please try again.');
     }
   } catch (err: unknown) {
     onError(err);
+  } finally {
+    reader?.releaseLock();
   }
 }

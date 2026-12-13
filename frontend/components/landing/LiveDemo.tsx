@@ -9,6 +9,10 @@ interface Message {
   content: string;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 export default function LiveDemo() {
   const [session, setSession] = useState<DemoSession | null>(null);
   const [messages, setMessages] = useState<Message[]>([
@@ -52,12 +56,9 @@ export default function LiveDemo() {
       userMessage,
       (token) => {
         setMessages((prev) => {
-          const updated = [...prev];
-          const lastMsg = updated[updated.length - 1];
-          if (lastMsg && lastMsg.role === 'assistant') {
-            lastMsg.content += token;
-          }
-          return updated;
+          const last = prev[prev.length - 1];
+          if (last?.role !== 'assistant') return prev;
+          return [...prev.slice(0, -1), { ...last, content: last.content + token }];
         });
       },
       () => {
@@ -66,25 +67,28 @@ export default function LiveDemo() {
       },
       (err) => {
         setIsStreaming(false);
-        // Remove the empty assistant message we added
-        setMessages((prev) => prev.slice(0, -1));
-        
-        let message = 'An error occurred. Please try again.';
-        if (err && err.error) {
-          if (err.error.code === 'DEMO_QUOTA_EXCEEDED') {
-            message = err.error.message || 'You have reached the demo limit.';
-            if (session) {
-              const updatedSession = { ...session, messageCount: 5 };
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          return last?.role === 'assistant' && !last.content ? prev.slice(0, -1) : prev;
+        });
+
+        const detail = isRecord(err) && isRecord(err.error) ? err.error : undefined;
+        const code = detail?.code;
+        const text = detail?.message ?? (isRecord(err) ? err.message : undefined);
+        let message = typeof text === 'string' && text ? text : 'An error occurred. Please try again.';
+        if (code === 'DEMO_QUOTA_EXCEEDED') {
+          message = typeof text === 'string' && text ? text : 'You have reached the demo limit.';
+          if (session) {
+            const updatedSession = { ...session, messageCount: 5 };
+            try {
               localStorage.setItem('demo_session', JSON.stringify(updatedSession));
-              setSession(updatedSession);
+            } catch {
+              // The form can still show the limit for this visit.
             }
-          } else if (err.error.code === 'SERVICE_UNAVAILABLE') {
-            message = err.error.message || 'AI service temporarily unavailable. Please try again shortly.';
-          } else {
-            message = err.error.message || message;
+            setSession(updatedSession);
           }
-        } else if (err && err.message) {
-          message = err.message;
+        } else if (code === 'SERVICE_UNAVAILABLE' && !text) {
+          message = 'AI service temporarily unavailable. Please try again shortly.';
         }
         setErrorMsg(message);
       }

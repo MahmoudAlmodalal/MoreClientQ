@@ -1,6 +1,12 @@
-# Multi-Tenant AI Assistant Platform
+# MoreClientQ · AI Assistant Platform
 
-This repository contains the foundation setup for the **Multi-Tenant AI Assistant Platform**. It is structured as a multi-project monorepo utilizing a modern, decoupled service architecture to enable highly isolated, scalable tenant workloads.
+MoreClientQ is a multi-tenant workspace for configuring AI support assistants, connecting document knowledge bases, and previewing streaming chat. It combines a Next.js dashboard with a FastAPI backend and a dedicated document-ingestion worker.
+
+## Preview the frontend
+
+From `frontend/`, run `npm ci` and `npm run dev`, then open [localhost:3000](http://localhost:3000). The landing page opens independently; account setup, document ingestion, and live chat require the backend. The animated conversation on the home page is illustrative.
+
+Use `npm test -- --runInBand` for frontend unit tests and `npm run build` to verify compilation. For local services, use the development quickstart below.
 
 ---
 
